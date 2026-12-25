@@ -1,0 +1,44 @@
+# Production (pippin): images built by GitHub Actions (ghcr.io), reachable only
+# through the Cloudflare tunnel. No host ports are published.
+#
+# pippin-deploy writes .env with COMPOSE_FILE=compose.prod.yaml and IMAGE_TAG=sha-<commit>.
+# Secret: ./secrets/tunnel_token (mode 600, never committed).
+# Tunnel route (Cloudflare): booklet.lesaloon.net -> http://frontend:80
+name: pdf-booklet-imposer
+
+services:
+  backend:
+    image: ghcr.io/lesaloon/pdf-booklet-imposer/backend:${IMAGE_TAG:?set by pippin-deploy}
+    environment:
+      MAX_UPLOAD_MB: "95"
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    networks: [web]
+
+  frontend:
+    image: ghcr.io/lesaloon/pdf-booklet-imposer/frontend:${IMAGE_TAG:?set by pippin-deploy}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    networks: [web]
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.5@sha256:1b1d34d0a9c0bfca9de72db8460d328db3f19edd2b96169114e3e893a97bbe53
+    user: "1000:1000"
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel_token
+    secrets: [tunnel_token]
+    depends_on:
+      frontend:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    networks: [web]
+
+secrets:
+  tunnel_token:
+    file: ./secrets/tunnel_token
+
+networks:
+  web: {}
