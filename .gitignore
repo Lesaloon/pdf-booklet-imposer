@@ -8,3 +8,6 @@ frontend/.angular/
 frontend/.nx/
 *.egg-info/
 /*.pdf
+
+# production secrets (pippin)
+secrets/
